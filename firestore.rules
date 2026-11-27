@@ -1,0 +1,14 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 내 보관함은 나만 읽고 쓸 수 있어요.
+    match /users/{uid}/videos/{videoDoc} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+    }
+    // 아이디 중복 확인용: 누구나 존재 여부를 읽을 수 있고, 로그인한 사람이 자기 uid로 새로 만들기만 가능 (수정/삭제 불가)
+    match /usernames/{name} {
+      allow get: if true;
+      allow create: if request.auth != null && request.resource.data.keys().hasOnly(['uid']) && request.resource.data.uid == request.auth.uid;
+    }
+  }
+}

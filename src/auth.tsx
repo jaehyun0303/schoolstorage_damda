@@ -1,47 +1,61 @@
-// 인증 계층. 지금은 이 기기(localStorage)에서만 동작하는 임시 구현이에요.
-// 6단계에서 이 파일 안의 `backend`만 Firebase Auth + Firestore로 바꾸면 집↔학교 같은 계정이 돼요.
+// 인증 계층: Firebase Auth. 같은 계정이면 집과 학교에서 같은 보관함이 열려요.
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import {
+  browserLocalPersistence, browserSessionPersistence, createUserWithEmailAndPassword, onAuthStateChanged,
+  setPersistence, signInWithEmailAndPassword, signOut, updateProfile,
+} from 'firebase/auth';
+import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { auth, db } from './firebase';
 
-export interface User { id: string; nick: string }
+export interface User { id: string; nick: string } // id = Firebase uid
 
 export const ID_RULE = /^[a-z0-9]{4,}$/;
 export const normId = (s: string) => s.trim().toLowerCase();
 
-interface Backend {
-  isIdAvailable(id: string): Promise<boolean>;
-  signUp(id: string, nick: string, pw: string): Promise<User>;
-  login(id: string, pw: string): Promise<User>;
+// 아이디 로그인은 Firebase에 없어서, 아이디 뒤에 가짜 메일 주소를 붙여 이메일/비밀번호로 처리해요. (화면에는 안 보여요)
+const emailOf = (id: string) => `${id}@damda.invalid`;
+
+function friendly(e: unknown): Error {
+  const code = (e as { code?: string }).code ?? '';
+  const map: Record<string, string> = {
+    'auth/invalid-credential': '아이디 또는 비밀번호가 맞지 않아요',
+    'auth/wrong-password': '아이디 또는 비밀번호가 맞지 않아요',
+    'auth/user-not-found': '아이디 또는 비밀번호가 맞지 않아요',
+    'auth/email-already-in-use': '이미 사용 중인 아이디예요',
+    'auth/weak-password': '비밀번호가 너무 약해요 (8자 이상)',
+    'auth/network-request-failed': '인터넷 연결을 확인해 주세요',
+    'auth/too-many-requests': '시도가 너무 많아요. 잠시 뒤에 다시 해 주세요',
+    'auth/operation-not-allowed': '로그인 방법(이메일/비밀번호)이 아직 켜지지 않았어요',
+  };
+  return new Error(map[code] ?? '문제가 생겼어요. 잠시 뒤에 다시 해 주세요');
 }
 
-const USERS = 'damda.users.v1';
-const SESSION = 'damda.session.v1';
-type Rec = { nick: string; hash: string };
-const readUsers = (): Record<string, Rec> => { try { return JSON.parse(localStorage.getItem(USERS) || '{}'); } catch { return {}; } };
-async function sha(s: string) {
-  const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('damda:' + s));
-  return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
-}
-
-const backend: Backend = {
-  async isIdAvailable(id) { return !readUsers()[id]; },
-  async signUp(id, nick, pw) {
-    const u = readUsers();
-    if (u[id]) throw new Error('이미 사용 중인 아이디예요');
-    u[id] = { nick, hash: await sha(pw) };
-    localStorage.setItem(USERS, JSON.stringify(u));
-    return { id, nick };
+const backend = {
+  async isIdAvailable(id: string) {
+    const snap = await getDoc(doc(db, 'usernames', id));
+    return !snap.exists();
   },
-  async login(id, pw) {
-    const r = readUsers()[id];
-    if (!r || r.hash !== (await sha(pw))) throw new Error('아이디 또는 비밀번호가 맞지 않아요');
-    return { id, nick: r.nick };
+  async signUp(id: string, nick: string, pw: string) {
+    try {
+      await setPersistence(auth, browserLocalPersistence);
+      const cred = await createUserWithEmailAndPassword(auth, emailOf(id), pw);
+      await updateProfile(cred.user, { displayName: nick });
+      // 아이디 중복 확인용 기록 (아이디 → 내 uid)
+      await setDoc(doc(db, 'usernames', id), { uid: cred.user.uid });
+    } catch (e) { throw friendly(e); }
+  },
+  async login(id: string, pw: string, keep: boolean) {
+    try {
+      await setPersistence(auth, keep ? browserLocalPersistence : browserSessionPersistence);
+      await signInWithEmailAndPassword(auth, emailOf(id), pw);
+    } catch (e) { throw friendly(e); }
   },
 };
 
 interface AuthCtx {
   user: User | null;
   ready: boolean;
-  isIdAvailable: Backend['isIdAvailable'];
+  isIdAvailable: (id: string) => Promise<boolean>;
   signUp: (id: string, nick: string, pw: string) => Promise<void>;
   login: (id: string, pw: string, keep: boolean) => Promise<void>;
   logout: () => void;
@@ -49,31 +63,19 @@ interface AuthCtx {
 const Ctx = createContext<AuthCtx>(null as unknown as AuthCtx);
 export const useAuth = () => useContext(Ctx);
 
-function readSession(): User | null {
-  for (const s of [localStorage, sessionStorage]) {
-    try { const v = s.getItem(SESSION); if (v) return JSON.parse(v); } catch { /* 무시 */ }
-  }
-  return null;
-}
-
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [ready, setReady] = useState(false);
-  useEffect(() => { setUser(readSession()); setReady(true); }, []);
-
-  const start = (u: User, keep: boolean) => {
-    try { (keep ? localStorage : sessionStorage).setItem(SESSION, JSON.stringify(u)); } catch { /* 무시 */ }
-    setUser(u);
-  };
+  useEffect(() => onAuthStateChanged(auth, u => {
+    setUser(u ? { id: u.uid, nick: u.displayName ?? '' } : null);
+    setReady(true);
+  }), []);
   const value: AuthCtx = {
     user, ready,
     isIdAvailable: backend.isIdAvailable,
-    signUp: async (id, nick, pw) => start(await backend.signUp(id, nick, pw), true),
-    login: async (id, pw, keep) => start(await backend.login(id, pw), keep),
-    logout: () => {
-      try { localStorage.removeItem(SESSION); sessionStorage.removeItem(SESSION); } catch { /* 무시 */ }
-      setUser(null);
-    },
+    signUp: backend.signUp,
+    login: backend.login,
+    logout: () => { signOut(auth); },
   };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
