@@ -13,5 +13,6 @@ npm run dev
 
 ## 진행 상황
 - [x] 1~5단계: 화면, 링크 자동 불러오기(oEmbed), 폴더/검색/메모/요약 노트/삭제 (저장은 이 기기 localStorage)
-- [ ] 6단계: 로그인 + Firebase 동기화 (`src/store.tsx`만 교체)
+- [x] 로그인/회원가입 화면 (임시: 이 기기 안에서만 동작)
+- [ ] 6단계: Firebase로 교체 (`src/auth.tsx`의 `backend`, `src/store.tsx`) → 집↔학교 동기화
 - [ ] 7단계: Firebase Hosting 배포

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { ago, useStore } from '../store';
+import { useAuth } from '../auth';
 import { useAddForm } from '../useAddForm';
 import { FolderChips } from './FolderChips';
 import { ManualTitle, PreviewStatus } from './Preview';
@@ -8,6 +9,7 @@ import { Back, Home } from './icons';
 
 export default function Phone() {
   const { videos } = useStore();
+  const { user, logout } = useAuth();
   const [page, setPage] = useState<'add' | 'list'>('add');
   const [toast, setToast] = useState(false);
   const f = useAddForm(() => { setToast(true); setTimeout(() => setToast(false), 2500); });
@@ -65,6 +67,9 @@ export default function Phone() {
       <div style={{ flex: 1, minHeight: 16 }} />
       {toast && <div role="status" style={{ textAlign: 'center', color: '#0B5A54', fontWeight: 700, fontSize: 14, marginBottom: 10 }}>저장했어요 ✓</div>}
       <button onClick={f.save} disabled={!f.canSave} style={{ height: 56, borderRadius: 16, border: 0, background: '#0F766E', color: '#fff', fontSize: 16, fontWeight: 700, opacity: f.canSave ? 1 : 0.45 }}>보관함에 저장</button>
+      <div style={{ marginTop: 8, display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 4, fontSize: 13, color: '#55605E' }}>
+        {user?.nick} 님 · <button onClick={logout} style={{ border: 0, background: 'none', color: '#0B5A54', fontSize: 13, minHeight: 44, padding: '0 6px' }}>로그아웃</button>
+      </div>
     </div>
   );
 }

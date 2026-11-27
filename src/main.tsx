@@ -1,5 +1,5 @@
 import { createRoot } from 'react-dom/client';
 import './styles.css';
-import { StoreProvider } from './store';
+import { AuthProvider } from './auth';
 import App from './App';
-createRoot(document.getElementById('root')!).render(<StoreProvider><App /></StoreProvider>);
+createRoot(document.getElementById('root')!).render(<AuthProvider><App /></AuthProvider>);

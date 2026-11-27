@@ -3,10 +3,10 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import type { NewVideo, Video } from './types';
 
-const KEY = 'damda.videos.v1';
+const keyOf = (uid: string) => `damda.videos.v1.${uid}`;
 
-function load(): Video[] {
-  try { return JSON.parse(localStorage.getItem(KEY) || '[]'); } catch { return []; }
+function load(uid: string): Video[] {
+  try { return JSON.parse(localStorage.getItem(keyOf(uid)) || '[]'); } catch { return []; }
 }
 
 interface Store {
@@ -18,11 +18,11 @@ interface Store {
 const Ctx = createContext<Store>(null as unknown as Store);
 export const useStore = () => useContext(Ctx);
 
-export function StoreProvider({ children }: { children: ReactNode }) {
-  const [videos, setVideos] = useState<Video[]>(load);
+export function StoreProvider({ uid, children }: { uid: string; children: ReactNode }) {
+  const [videos, setVideos] = useState<Video[]>(() => load(uid));
   useEffect(() => {
-    try { localStorage.setItem(KEY, JSON.stringify(videos)); } catch { /* 저장 불가 */ }
-  }, [videos]);
+    try { localStorage.setItem(keyOf(uid), JSON.stringify(videos)); } catch { /* 저장 불가 */ }
+  }, [uid, videos]);
   const store: Store = {
     videos,
     add: v => setVideos(p => [{ summary: '', ...v, id: crypto.randomUUID(), savedAt: Date.now() }, ...p]),

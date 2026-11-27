@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { FOLDERS, type Folder, type Video } from '../types';
 import { ago, useStore } from '../store';
+import { useAuth } from '../auth';
 import { useAddForm } from '../useAddForm';
 import { Thumb } from './Thumb';
 import { FolderChips } from './FolderChips';
@@ -14,6 +15,7 @@ const modal = { background: '#fff', borderRadius: 22, boxShadow: '0 24px 60px rg
 
 export default function School() {
   const { videos, remove, update } = useStore();
+  const { user, logout } = useAuth();
   const [folder, setFolder] = useState<'전체' | Folder>('전체');
   const [q, setQ] = useState('');
   const [openId, setOpenId] = useState<string | null>(null);
@@ -43,6 +45,10 @@ export default function School() {
           );
         })}
         <div style={{ flex: 1 }} />
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 8px 14px', fontSize: 14 }}>
+          <span style={{ fontWeight: 700 }}>{user?.nick}</span>
+          <button onClick={logout} style={{ border: 0, background: 'none', color: '#55605E', fontSize: 13, minHeight: 44, padding: '0 4px' }}>로그아웃</button>
+        </div>
         <div style={{ background: '#F0F6F4', borderRadius: 16, padding: 16 }}>
           <div style={{ fontSize: 13, fontWeight: 700, color: '#0B5A54', marginBottom: 12 }}>집 ↔ 학교 자동 동기화</div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
