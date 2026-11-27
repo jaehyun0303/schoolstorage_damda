@@ -1,0 +1,8 @@
+:root{--teal:#0F766E;--teal-dark:#0B5A54;--teal-soft:#E3F1EE;--bg:#F6F5F1;--ink:#16201F;--sub:#55605E;--line:#E5E3DC}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:'Noto Sans KR',system-ui,sans-serif}
+button{font-family:inherit;cursor:pointer}
+input,textarea{font-family:inherit;color:var(--ink)}
+a{text-decoration:none}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #2DD4BF;outline-offset:2px}
