@@ -2,16 +2,14 @@ import { useMemo, useState } from 'react';
 import { FOLDERS, type Folder, type Video } from '../types';
 import { ago, useStore } from '../store';
 import { useAuth } from '../auth';
-import { useAddForm } from '../useAddForm';
+import { useRooms } from '../rooms';
+import { AddModal } from './AddModal';
+import { CreateRoomDialog, JoinDialog, RoomView } from './Rooms';
+import { iconBtn, modal, overlay } from './ui';
 import { Thumb } from './Thumb';
-import { FolderChips } from './FolderChips';
-import { ManualTitle, PreviewStatus } from './Preview';
 import { Check, Close, Desk, Home, Logo, Plus, Search } from './icons';
 
 const line = '#E5E3DC';
-const iconBtn = { flex: 'none', width: 44, height: 44, borderRadius: 12, border: 0, background: '#F0EEE7', display: 'flex', alignItems: 'center', justifyContent: 'center' } as const;
-const overlay = { position: 'fixed', inset: 0, background: 'rgba(22,32,31,0.55)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16, zIndex: 10 } as const;
-const modal = { background: '#fff', borderRadius: 22, boxShadow: '0 24px 60px rgba(22,32,31,0.35)', maxHeight: '100%', overflow: 'auto' } as const;
 
 export default function School() {
   const { videos, remove, update } = useStore();
@@ -20,6 +18,9 @@ export default function School() {
   const [q, setQ] = useState('');
   const [openId, setOpenId] = useState<string | null>(null);
   const [addOpen, setAddOpen] = useState(false);
+  const { rooms, activeId, setActiveId } = useRooms();
+  const [dlg, setDlg] = useState<null | 'create' | 'join'>(null);
+  const room = rooms.find(r => r.id === activeId);
 
   const shown = useMemo(() => videos.filter(v =>
     (folder === '전체' || v.folder === folder) &&
@@ -35,15 +36,34 @@ export default function School() {
         </div>
         <div style={{ padding: '0 8px 8px', fontSize: 12, fontWeight: 700, color: '#55605E', letterSpacing: 0.3 }}>폴더</div>
         {(['전체', ...FOLDERS] as const).map(n => {
-          const on = folder === n;
+          const on = !room && folder === n;
           const count = n === '전체' ? videos.length : videos.filter(v => v.folder === n).length;
           return (
-            <button key={n} onClick={() => setFolder(n)} style={{ width: '100%', height: 46, border: 0, borderRadius: 12, padding: '0 12px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 15, marginBottom: 2,
+            <button key={n} onClick={() => { setFolder(n); setActiveId(null); }} style={{ width: '100%', height: 46, border: 0, borderRadius: 12, padding: '0 12px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 15, marginBottom: 2,
               background: on ? '#E3F1EE' : 'transparent', color: on ? '#0B5A54' : '#16201F', fontWeight: on ? 700 : 500 }}>
               <span>{n}</span><span style={{ fontSize: 13, color: '#55605E' }}>{count}</span>
             </button>
           );
         })}
+        <div style={{ padding: '18px 8px 8px', fontSize: 12, fontWeight: 700, color: '#55605E', letterSpacing: 0.3, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <span>모임</span>
+          <span style={{ display: 'flex', gap: 2 }}>
+            <button onClick={() => setDlg('join')} style={{ border: 0, background: 'none', color: '#0B5A54', fontSize: 12, fontWeight: 700, minHeight: 32, padding: '0 6px' }}>코드 입력</button>
+            <button onClick={() => setDlg('create')} aria-label="새 모임 만들기" style={{ border: 0, background: '#E3F1EE', color: '#0B5A54', fontSize: 14, fontWeight: 700, borderRadius: 8, width: 32, height: 32 }}>＋</button>
+          </span>
+        </div>
+        <div style={{ overflow: 'auto', minHeight: 0 }}>
+          {rooms.length === 0 && <div style={{ padding: '4px 12px', fontSize: 13, color: '#55605E', lineHeight: 1.5 }}>친구와 같이 쓰는 모임을 만들어 보세요.</div>}
+          {rooms.map(r => {
+            const on = r.id === activeId;
+            return (
+              <button key={r.id} onClick={() => setActiveId(r.id)} style={{ width: '100%', height: 46, border: 0, borderRadius: 12, padding: '0 12px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 15, marginBottom: 2, background: on ? '#E3F1EE' : 'transparent', color: on ? '#0B5A54' : '#16201F', fontWeight: on ? 700 : 500 }}>
+                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.name}</span>
+                <span style={{ fontSize: 13, color: '#55605E', flex: 'none', marginLeft: 8 }}>{r.memberIds.length}명</span>
+              </button>
+            );
+          })}
+        </div>
         <div style={{ flex: 1 }} />
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 8px 14px', fontSize: 14 }}>
           <span style={{ fontWeight: 700 }}>{user?.nick}</span>
@@ -61,6 +81,7 @@ export default function School() {
       </aside>
 
       <main style={{ flex: 1, minWidth: 0, padding: '28px 32px 40px' }}>
+        {room ? <RoomView key={room.id} room={room} /> : <>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
           <label htmlFor="s" className="sr-only">영상 검색</label>
           <div style={{ flex: 1, height: 48, borderRadius: 14, background: '#fff', border: '1px solid #E1DFD6', display: 'flex', alignItems: 'center', gap: 10, padding: '0 16px' }}>
@@ -99,10 +120,13 @@ export default function School() {
             ))}
           </div>
         )}
+        </>}
       </main>
 
       {cur && <Detail v={cur} onClose={() => setOpenId(null)} onDelete={() => { if (confirm('보관함에서 삭제할까요?')) { remove(cur.id); setOpenId(null); } }} onChange={p => update(cur.id, p)} />}
       {addOpen && <AddModal onClose={() => setAddOpen(false)} />}
+      {dlg === 'create' && <CreateRoomDialog onClose={() => setDlg(null)} />}
+      {dlg === 'join' && <JoinDialog onClose={() => setDlg(null)} />}
     </div>
   );
 }
@@ -128,37 +152,6 @@ function Detail({ v, onClose, onDelete, onChange }: { v: Video; onClose: () => v
           <a href={v.url} target="_blank" rel="noopener noreferrer" style={{ flex: 1, height: 48, borderRadius: 12, background: '#0F766E', color: '#fff', fontSize: 15, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>원본 링크 열기</a>
           <button onClick={onDelete} style={{ height: 48, padding: '0 20px', borderRadius: 12, border: '1.5px solid #D6D3C8', background: '#fff', color: '#3C4745', fontSize: 15, fontWeight: 500 }}>보관함에서 삭제</button>
         </div>
-      </div>
-    </div>
-  );
-}
-
-function AddModal({ onClose }: { onClose: () => void }) {
-  const f = useAddForm(onClose);
-  return (
-    <div style={overlay} onClick={onClose}>
-      <div role="dialog" aria-label="링크 추가" onClick={e => e.stopPropagation()} style={{ ...modal, width: 500, padding: 28 }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 }}>
-          <h2 style={{ margin: 0, fontSize: 20, fontWeight: 700 }}>영상 링크 추가</h2>
-          <button onClick={onClose} aria-label="닫기" style={iconBtn}><Close /></button>
-        </div>
-        <label htmlFor="lk" style={{ display: 'block', fontSize: 13, fontWeight: 700, color: '#3C4745', marginBottom: 8 }}>유튜브 링크</label>
-        <div style={{ display: 'flex', gap: 8 }}>
-          <input id="lk" autoFocus value={f.url} onChange={e => f.setUrl(e.target.value)} placeholder="https://youtu.be/..." style={{ flex: 1, minWidth: 0, height: 50, borderRadius: 12, border: '1.5px solid #0F766E', padding: '0 14px', fontSize: 15, outline: 'none' }} />
-          <button onClick={f.paste} style={{ flex: 'none', height: 50, padding: '0 16px', borderRadius: 12, border: 0, background: '#E3F1EE', color: '#0B5A54', fontSize: 14, fontWeight: 700 }}>붙여넣기</button>
-        </div>
-        <PreviewStatus f={f} />
-        <div style={{ marginTop: 16, display: 'flex', gap: 14, padding: 12, borderRadius: 14, background: '#F6F5F1' }}>
-          <div style={{ width: 120, flex: 'none', borderRadius: 10, overflow: 'hidden' }}><Thumb src={f.info?.thumbnail} id={f.videoId ?? 'x'} height={68} size={36} /></div>
-          <div style={{ minWidth: 0, alignSelf: 'center' }}>
-            <div style={{ fontSize: 14, fontWeight: 700 }}>{f.info?.title ?? '영상 제목이 자동으로 채워져요'}</div>
-            <div style={{ marginTop: 4, fontSize: 13, color: '#55605E' }}>{f.info?.channel ?? '채널 이름'}</div>
-          </div>
-        </div>
-        <ManualTitle f={f} />
-        <div style={{ fontSize: 13, fontWeight: 700, color: '#3C4745', margin: '20px 0 8px' }}>저장할 폴더</div>
-        <FolderChips value={f.folder} onPick={f.setFolder} />
-        <button onClick={f.save} disabled={!f.canSave} style={{ width: '100%', height: 52, marginTop: 24, borderRadius: 14, border: 0, background: '#0F766E', color: '#fff', fontSize: 16, fontWeight: 700, opacity: f.canSave ? 1 : 0.45, cursor: f.canSave ? 'pointer' : 'not-allowed' }}>보관함에 저장</button>
       </div>
     </div>
   );

@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
-import { FOLDERS, type Folder } from './types';
+import { FOLDERS, type Folder, type NewVideo } from './types';
 import { fetchVideoInfo, parseVideoId, type VideoInfo } from './youtube';
 import { useStore } from './store';
 
-export function useAddForm(onSaved: () => void) {
-  const { add } = useStore();
+export function useAddForm(onSaved: () => void, adder?: (v: NewVideo) => void | Promise<unknown>) {
+  const store = useStore();
+  const add = adder ?? store.add;
   const [url, setUrl] = useState('');
   const [folder, setFolder] = useState<Folder>(FOLDERS[0]);
   const [memo, setMemo] = useState('');

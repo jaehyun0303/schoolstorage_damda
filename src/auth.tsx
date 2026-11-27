@@ -1,5 +1,5 @@
 // 인증 계층: Firebase Auth. 같은 계정이면 집과 학교에서 같은 보관함이 열려요.
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   browserLocalPersistence, browserSessionPersistence, createUserWithEmailAndPassword, onAuthStateChanged,
   setPersistence, signInWithEmailAndPassword, signOut, updateProfile,
@@ -66,14 +66,24 @@ export const useAuth = () => useContext(Ctx);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [ready, setReady] = useState(false);
+  const signingUp = useRef(false); // 가입 중에는 닉네임이 채워질 때까지 기다려요
   useEffect(() => onAuthStateChanged(auth, u => {
+    if (signingUp.current) return;
     setUser(u ? { id: u.uid, nick: u.displayName ?? '' } : null);
     setReady(true);
   }), []);
   const value: AuthCtx = {
     user, ready,
     isIdAvailable: backend.isIdAvailable,
-    signUp: backend.signUp,
+    signUp: async (id, nick, pw) => {
+      signingUp.current = true;
+      try { await backend.signUp(id, nick, pw); }
+      finally {
+        signingUp.current = false;
+        const u = auth.currentUser;
+        setUser(u ? { id: u.uid, nick: u.displayName || nick } : null);
+      }
+    },
     login: backend.login,
     logout: () => { signOut(auth); },
   };
