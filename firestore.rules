@@ -10,7 +10,41 @@ service cloud.firestore {
     // 아이디 중복 확인용
     match /usernames/{name} {
       allow get: if true;
-      allow create: if request.auth != null && request.resource.data.keys().hasOnly(['uid']) && request.resource.data.uid == request.auth.uid;
+      allow create: if request.auth != null && request.resource.data.keys().hasOnly(['uid', 'nick']) && request.resource.data.uid == request.auth.uid;
+    }
+
+    // 친구 요청: 보낸 사람이 만들고, 보낸 사람/받은 사람만 보고 지울 수 있어요
+    match /friendRequests/{reqId} {
+      allow read: if request.auth != null && (resource.data.to == request.auth.uid || resource.data.from == request.auth.uid);
+      allow create: if request.auth != null
+        && request.resource.data.from == request.auth.uid
+        && request.resource.data.to != request.auth.uid
+        && reqId == request.auth.uid + '_' + request.resource.data.to
+        && request.resource.data.keys().hasOnly(['from', 'fromNick', 'fromId', 'to', 'toNick', 'toId', 'at']);
+      allow delete: if request.auth != null && (resource.data.to == request.auth.uid || resource.data.from == request.auth.uid);
+    }
+
+    // 친구 목록: 내 것만 읽기. 만드는 건 '받은 요청을 수락할 때'만 가능해요.
+    match /users/{uid}/friends/{fid} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow create: if request.auth != null && (
+        (request.auth.uid == uid
+          && exists(/databases/$(database)/documents/friendRequests/$(fid + '_' + uid))
+          && get(/databases/$(database)/documents/friendRequests/$(fid + '_' + uid)).data.to == uid)
+        ||
+        (request.auth.uid == fid
+          && exists(/databases/$(database)/documents/friendRequests/$(uid + '_' + fid))
+          && get(/databases/$(database)/documents/friendRequests/$(uid + '_' + fid)).data.to == fid)
+      );
+      allow delete: if request.auth != null && request.auth.uid in [uid, fid];
+    }
+
+    // 모임 초대 알림: 친구만 보낼 수 있고, 받은 사람만 보고 지워요
+    match /users/{uid}/roomInvites/{roomId} {
+      allow read, delete: if request.auth != null && request.auth.uid == uid;
+      allow create: if request.auth != null
+        && exists(/databases/$(database)/documents/users/$(uid)/friends/$(request.auth.uid))
+        && request.resource.data.keys().hasOnly(['roomId', 'roomName', 'code', 'fromNick', 'at']);
     }
 
     // 모임

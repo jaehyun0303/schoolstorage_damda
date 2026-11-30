@@ -3,6 +3,8 @@ import { FOLDERS, type Folder, type Video } from '../types';
 import { ago, useStore } from '../store';
 import { useAuth } from '../auth';
 import { useRooms } from '../rooms';
+import { useFriends } from '../friends';
+import { FriendsView } from './Friends';
 import { AddModal } from './AddModal';
 import { CreateRoomDialog, JoinDialog, RoomView } from './Rooms';
 import { iconBtn, modal, overlay } from './ui';
@@ -18,7 +20,8 @@ export default function School() {
   const [q, setQ] = useState('');
   const [openId, setOpenId] = useState<string | null>(null);
   const [addOpen, setAddOpen] = useState(false);
-  const { rooms, activeId, setActiveId } = useRooms();
+  const { rooms, activeId, setActiveId, friendsOpen, openFriends } = useRooms();
+  const { pendingCount } = useFriends();
   const [dlg, setDlg] = useState<null | 'create' | 'join'>(null);
   const room = rooms.find(r => r.id === activeId);
 
@@ -36,7 +39,7 @@ export default function School() {
         </div>
         <div style={{ padding: '0 8px 8px', fontSize: 12, fontWeight: 700, color: '#55605E', letterSpacing: 0.3 }}>폴더</div>
         {(['전체', ...FOLDERS] as const).map(n => {
-          const on = !room && folder === n;
+          const on = !room && !friendsOpen && folder === n;
           const count = n === '전체' ? videos.length : videos.filter(v => v.folder === n).length;
           return (
             <button key={n} onClick={() => { setFolder(n); setActiveId(null); }} style={{ width: '100%', height: 46, border: 0, borderRadius: 12, padding: '0 12px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 15, marginBottom: 2,
@@ -45,7 +48,11 @@ export default function School() {
             </button>
           );
         })}
-        <div style={{ padding: '18px 8px 8px', fontSize: 12, fontWeight: 700, color: '#55605E', letterSpacing: 0.3, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <button onClick={openFriends} style={{ width: '100%', height: 46, border: 0, borderRadius: 12, padding: '0 12px', marginTop: 14, display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 15, background: friendsOpen ? '#E3F1EE' : 'transparent', color: friendsOpen ? '#0B5A54' : '#16201F', fontWeight: friendsOpen ? 700 : 500 }}>
+          <span>친구</span>
+          {pendingCount > 0 && <span aria-label={`새 알림 ${pendingCount}개`} style={{ minWidth: 22, height: 22, borderRadius: 11, background: '#D9480F', color: '#fff', fontSize: 12, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '0 6px' }}>{pendingCount}</span>}
+        </button>
+        <div style={{ padding: '10px 8px 8px', fontSize: 12, fontWeight: 700, color: '#55605E', letterSpacing: 0.3, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <span>모임</span>
           <span style={{ display: 'flex', gap: 2 }}>
             <button onClick={() => setDlg('join')} style={{ border: 0, background: 'none', color: '#0B5A54', fontSize: 12, fontWeight: 700, minHeight: 32, padding: '0 6px' }}>코드 입력</button>
@@ -81,7 +88,7 @@ export default function School() {
       </aside>
 
       <main style={{ flex: 1, minWidth: 0, padding: '28px 32px 40px' }}>
-        {room ? <RoomView key={room.id} room={room} /> : <>
+        {friendsOpen ? <FriendsView /> : room ? <RoomView key={room.id} room={room} /> : <>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
           <label htmlFor="s" className="sr-only">영상 검색</label>
           <div style={{ flex: 1, height: 48, borderRadius: 14, background: '#fff', border: '1px solid #E1DFD6', display: 'flex', alignItems: 'center', gap: 10, padding: '0 16px' }}>

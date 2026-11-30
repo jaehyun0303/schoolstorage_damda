@@ -17,6 +17,8 @@ interface RoomsCtx {
   loading: boolean;
   activeId: string | null;
   setActiveId: (id: string | null) => void;
+  friendsOpen: boolean;
+  openFriends: () => void;
   createRoom: (name: string) => Promise<string>;
   preview: (code: string) => Promise<{ roomId: string; name: string } | null>;
   join: (code: string) => Promise<string>;
@@ -29,7 +31,10 @@ export const useRooms = () => useContext(Ctx);
 export function RoomsProvider({ uid, nick, children }: { uid: string; nick: string; children: ReactNode }) {
   const [rooms, setRooms] = useState<Room[]>([]);
   const [loading, setLoading] = useState(true);
-  const [activeId, setActiveId] = useState<string | null>(null);
+  const [activeId, setActiveRaw] = useState<string | null>(null);
+  const [friendsOpen, setFriendsOpen] = useState(false);
+  const setActiveId = (id: string | null) => { setActiveRaw(id); setFriendsOpen(false); };
+  const openFriends = () => { setActiveRaw(null); setFriendsOpen(true); };
 
   useEffect(() => onSnapshot(query(collection(db, 'rooms'), where('memberIds', 'array-contains', uid)), snap => {
     setRooms(snap.docs.map(d => ({ ...(d.data() as Room), id: d.id })).sort((a, b) => a.createdAt - b.createdAt));
@@ -44,7 +49,7 @@ export function RoomsProvider({ uid, nick, children }: { uid: string; nick: stri
   };
 
   const value: RoomsCtx = {
-    rooms, loading, activeId, setActiveId, preview,
+    rooms, loading, activeId, setActiveId, friendsOpen, openFriends, preview,
     createRoom: async name => {
       const roomId = doc(collection(db, 'rooms')).id;
       let last: unknown;

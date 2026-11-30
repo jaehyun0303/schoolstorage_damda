@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { ago, useStore } from '../store';
 import { useAuth } from '../auth';
 import { useRooms } from '../rooms';
+import { useFriends } from '../friends';
+import { FriendsView } from './Friends';
 import { useAddForm } from '../useAddForm';
 import { CreateRoomDialog, JoinDialog, RoomView } from './Rooms';
 import { FolderChips } from './FolderChips';
@@ -9,18 +11,20 @@ import { ManualTitle, PreviewStatus } from './Preview';
 import { Thumb } from './Thumb';
 import { Home } from './icons';
 
-type Tab = 'add' | 'list' | 'rooms';
+type Tab = 'add' | 'list' | 'rooms' | 'friends';
 
 export default function Phone() {
   const { videos } = useStore();
   const { user, logout } = useAuth();
-  const { rooms, activeId, setActiveId } = useRooms();
+  const { rooms, activeId, setActiveId, friendsOpen, openFriends } = useRooms();
+  const { pendingCount } = useFriends();
   const [tab, setTab] = useState<Tab>('add');
   const [toast, setToast] = useState(false);
   const [dlg, setDlg] = useState<null | 'create' | 'join'>(null);
   const f = useAddForm(() => { setToast(true); setTimeout(() => setToast(false), 2500); });
   const room = rooms.find(r => r.id === activeId);
-  useEffect(() => { if (activeId) setTab('rooms'); }, [activeId]); // 초대 링크로 참여하면 모임 탭으로
+  useEffect(() => { if (activeId) setTab('rooms'); }, [activeId]);
+  useEffect(() => { if (friendsOpen) setTab('friends'); }, [friendsOpen]); // 초대 링크로 참여하면 모임 탭으로
 
   const head = (title: string) => (
     <header style={{ height: 64, flex: 'none', display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -34,15 +38,17 @@ export default function Phone() {
   const nav = (
     <nav aria-label="메뉴" style={{ position: 'fixed', left: 0, right: 0, bottom: 0, background: '#fff', borderTop: '1px solid #E5E3DC', display: 'flex', justifyContent: 'center', zIndex: 5 }}>
       <div style={{ display: 'flex', width: '100%', maxWidth: 480 }}>
-        {([['add', '저장'], ['list', '내 목록'], ['rooms', '모임']] as const).map(([k, n]) => (
-          <button key={k} onClick={() => { setTab(k); if (k === 'rooms') setActiveId(null); }} aria-current={tab === k} style={{ flex: 1, height: 60, border: 0, background: 'none', fontSize: 14, fontWeight: tab === k ? 700 : 500, color: tab === k ? '#0F766E' : '#55605E', borderTop: tab === k ? '3px solid #0F766E' : '3px solid transparent' }}>{n}</button>
+        {([['add', '저장'], ['list', '내 목록'], ['rooms', '모임'], ['friends', '친구']] as const).map(([k, n]) => (
+          <button key={k} onClick={() => { setTab(k); if (k === 'rooms') setActiveId(null); if (k === 'friends') openFriends(); }} aria-current={tab === k} style={{ flex: 1, height: 60, border: 0, background: 'none', fontSize: 14, fontWeight: tab === k ? 700 : 500, color: tab === k ? '#0F766E' : '#55605E', borderTop: tab === k ? '3px solid #0F766E' : '3px solid transparent' }}>{n}{k === 'friends' && pendingCount > 0 && <span aria-label={`새 알림 ${pendingCount}개`} style={{ marginLeft: 4, background: '#D9480F', color: '#fff', fontSize: 11, borderRadius: 9, padding: '1px 6px' }}>{pendingCount}</span>}</button>
         ))}
       </div>
     </nav>
   );
 
   let body;
-  if (tab === 'list') {
+  if (tab === 'friends') {
+    body = <><div style={{ height: 24 }} /><FriendsView /></>;
+  } else if (tab === 'list') {
     body = (
       <>
         {head('내 영상')}

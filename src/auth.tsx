@@ -7,7 +7,7 @@ import {
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { auth, db } from './firebase';
 
-export interface User { id: string; nick: string } // id = Firebase uid
+export interface User { id: string; nick: string; loginId: string } // id = Firebase uid, loginId = 로그인 아이디
 
 export const ID_RULE = /^[a-z0-9]{4,}$/;
 export const normId = (s: string) => s.trim().toLowerCase();
@@ -41,7 +41,7 @@ const backend = {
       const cred = await createUserWithEmailAndPassword(auth, emailOf(id), pw);
       await updateProfile(cred.user, { displayName: nick });
       // 아이디 중복 확인용 기록 (아이디 → 내 uid)
-      await setDoc(doc(db, 'usernames', id), { uid: cred.user.uid });
+      await setDoc(doc(db, 'usernames', id), { uid: cred.user.uid, nick });
     } catch (e) { throw friendly(e); }
   },
   async login(id: string, pw: string, keep: boolean) {
@@ -63,13 +63,15 @@ interface AuthCtx {
 const Ctx = createContext<AuthCtx>(null as unknown as AuthCtx);
 export const useAuth = () => useContext(Ctx);
 
+const toUser = (id: string, nick: string, email: string | null): User => ({ id, nick, loginId: (email ?? '').split('@')[0] });
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [ready, setReady] = useState(false);
   const signingUp = useRef(false); // 가입 중에는 닉네임이 채워질 때까지 기다려요
   useEffect(() => onAuthStateChanged(auth, u => {
     if (signingUp.current) return;
-    setUser(u ? { id: u.uid, nick: u.displayName ?? '' } : null);
+    setUser(u ? toUser(u.uid, u.displayName ?? '', u.email) : null);
     setReady(true);
   }), []);
   const value: AuthCtx = {
@@ -81,7 +83,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       finally {
         signingUp.current = false;
         const u = auth.currentUser;
-        setUser(u ? { id: u.uid, nick: u.displayName || nick } : null);
+        setUser(u ? toUser(u.uid, u.displayName || nick, u.email) : null);
       }
     },
     login: backend.login,

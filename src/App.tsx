@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useAuth } from './auth';
 import { StoreProvider } from './store';
 import { RoomsProvider } from './rooms';
+import { FriendsProvider } from './friends';
 import { JoinFromLink } from './components/Rooms';
 import School from './components/School';
 import Phone from './components/Phone';
@@ -29,8 +30,10 @@ export default function App() {
   return (
     <StoreProvider key={user.id} uid={user.id}>
       <RoomsProvider key={user.id} uid={user.id} nick={user.nick || '친구'}>
-        {wide ? <School /> : <Phone />}
-        <JoinFromLink />
+        <FriendsProvider user={user}>
+          {wide ? <School /> : <Phone />}
+          <JoinFromLink />
+        </FriendsProvider>
       </RoomsProvider>
     </StoreProvider>
   );

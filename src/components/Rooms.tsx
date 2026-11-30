@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
 import { useAuth } from '../auth';
+import { useFriends } from '../friends';
 import {
   addComment, addRoomVideo, deleteComment, inviteLink, normCode, removeRoomVideo, toggleReaction, toggleWatched,
   useComments, useRoomVideos, useRooms,
@@ -86,6 +87,8 @@ export function InviteDialog({ room, onClose }: { room: Room; onClose: () => voi
     try { await navigator.clipboard.writeText(text); setCopied(what); setTimeout(() => setCopied(''), 1800); } catch { window.prompt('복사해서 보내 주세요', text); }
   };
   const canShare = typeof navigator.share === 'function';
+  const { friends, inviteToRoom } = useFriends();
+  const [sent, setSent] = useState<Record<string, boolean>>({});
   return (
     <Dialog title="친구 초대하기" onClose={onClose}>
       <p style={{ margin: '0 0 14px', color: '#55605E', fontSize: 14 }}>‘{room.name}’ 모임에 친구를 불러요. 아래 세 가지 중 편한 방법을 쓰세요.</p>
@@ -98,6 +101,17 @@ export function InviteDialog({ room, onClose }: { room: Room; onClose: () => voi
         <button onClick={() => copy(link, '링크')} style={{ ...primaryBtn, flex: 1 }}>{copied === '링크' ? '복사했어요 ✓' : '초대 링크 복사'}</button>
         {canShare && <button onClick={() => navigator.share({ title: '담다 모임 초대', text: `‘${room.name}’ 모임에 놀러 와!`, url: link }).catch(() => {})} style={ghostBtn}>공유</button>}
       </div>
+      {friends.length > 0 && (
+        <div style={{ marginTop: 16 }}>
+          <div style={{ fontSize: 13, fontWeight: 700, color: '#3C4745', marginBottom: 8 }}>친구에게 바로 보내기</div>
+          {friends.filter(f => !room.memberIds.includes(f.uid)).map(f => (
+            <div key={f.uid} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '4px 0' }}>
+              <span style={{ flex: 1 }}>{f.nick} <span style={{ color: '#55605E', fontSize: 13 }}>@{f.loginId}</span></span>
+              <button disabled={sent[f.uid]} onClick={() => inviteToRoom(f, room).then(() => setSent(p => ({ ...p, [f.uid]: true })), e => alert(errMsg(e)))} style={{ ...ghostBtn, height: 38, padding: '0 14px', fontSize: 14 }}>{sent[f.uid] ? '보냄 ✓' : '초대'}</button>
+            </div>
+          ))}
+        </div>
+      )}
       {qr && <div style={{ textAlign: 'center', marginTop: 16 }}><img src={qr} alt={`${room.name} 초대 QR 코드`} width={200} height={200} style={{ borderRadius: 12, border: '1px solid #E5E3DC' }} /><div style={{ fontSize: 12, color: '#55605E', marginTop: 6 }}>QR을 카메라로 비추면 바로 참여해요</div></div>}
     </Dialog>
   );
